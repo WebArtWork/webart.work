@@ -3,13 +3,13 @@
 	<p class="wf-meta">{{ message }}</p>
 
 	@if (failed()) {
-		<p class="wf-error" role="alert">Could not delete. Please try again.</p>
+		<p class="wf-error" role="alert">Something went wrong. Please try again.</p>
 	}
 
 	<div class="wf-actions">
 		<button type="button" class="wf-button" (click)="close()">Cancel</button>
 		<button type="button" class="wf-button wf-button--danger" [disabled]="busy()" (click)="accept()">
-			Delete
+			{{ action }}
 		</button>
 	</div>
 </div>

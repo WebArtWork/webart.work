@@ -9,50 +9,116 @@
 	</p>
 
 	<section class="mcp-card" aria-labelledby="mcp-connect">
-		<h2 id="mcp-connect" class="mcp-heading">1. Your connection URL</h2>
+		<h2 id="mcp-connect" class="mcp-heading">1. Your tokens</h2>
 		<p>
-			One URL is all any agent needs: your token is part of it, so there is nothing else to
-			configure. The guides below fill it in for you.
+			Each agent connects with one URL that has a token in it, so there is nothing else to
+			configure. Make a token for each agent or computer: you can then revoke one without breaking
+			the others.
 		</p>
 
-		<div class="flex flex-wrap items-center gap-3">
-			<input
-				class="wf-input wf-grow"
-				type="text"
-				readonly
-				aria-label="Connection URL"
-				[value]="connectUrl()"
-			/>
+		<form class="mcp-create" (submit)="$event.preventDefault(); generate()">
+			<label class="wf-label mcp-create-field">
+				Name (optional)
+				<input
+					class="wf-input"
+					type="text"
+					maxlength="60"
+					placeholder="For example: Claude Code, work laptop"
+					autocomplete="off"
+					[value]="name()"
+					(input)="name.set($any($event.target).value)"
+				/>
+			</label>
 			<button
-				type="button"
-				class="wf-button"
-				[disabled]="!token()"
-				(click)="copy('url', connectUrl())"
+				type="submit"
+				class="wf-button wf-button--primary"
+				[disabled]="generating() || tokens().length >= maxTokens"
 			>
-				{{ copied() === 'url' ? 'Copied' : 'Copy' }}
+				{{ generating() ? 'Generating...' : 'Generate token' }}
 			</button>
-			<button type="button" class="wf-button" [disabled]="generating()" (click)="generate()">
-				{{ token() || expiresAt() ? 'Generate new' : 'Generate' }}
-			</button>
-			@if (daysLeft(); as days) {
-				<span class="wf-meta">{{ days }} {{ days === 1 ? 'day' : 'days' }} left</span>
-			}
-		</div>
+		</form>
 
 		@if (failed()) {
 			<p class="wf-error" role="alert">{{ failed() }}</p>
 		}
 
-		<ul class="mcp-list">
-			<li>
-				@if (token()) {
-					Copy the URL now: for your safety it is shown only once, and after you leave this page you
-					need to generate a new one.
-				} @else {
-					Generate a token to put it in the URL. It is valid for 30 days.
+		@if (token()) {
+			<div class="mcp-new" role="status">
+				<p class="mcp-new-title">Your new connection URL</p>
+				<p class="wf-meta">
+					Copy it now: it is shown only once. Paste it into your agent with the guides below, which
+					already have it filled in.
+				</p>
+				<div class="mcp-new-row">
+					<input
+						class="wf-input wf-grow"
+						type="text"
+						readonly
+						aria-label="New connection URL"
+						[value]="connectUrl()"
+						(focus)="$any($event.target).select()"
+					/>
+					<button
+						type="button"
+						class="wf-button wf-button--primary"
+						(click)="copy('url', connectUrl())"
+					>
+						{{ copied() === 'url' ? 'Copied' : 'Copy' }}
+					</button>
+					<button type="button" class="wf-button" (click)="dismiss()">Done</button>
+				</div>
+			</div>
+		}
+
+		@if (loading()) {
+			<p class="wf-meta">Loading your tokens...</p>
+		} @else if (tokens().length) {
+			<ul class="mcp-tokens" aria-label="Your tokens">
+				@for (item of tokens(); track item.id) {
+					<li class="mcp-token" [class.mcp-token--new]="item.id === newId()">
+						<div class="wf-grow">
+							<p class="wf-item-title">
+								{{ label(item) }}
+								@if (item.id === newId()) {
+									<span class="wf-tag mcp-badge">New</span>
+								}
+							</p>
+							<p class="wf-meta">
+								@if (item.hint && item.name) {
+									Ends in {{ item.hint }} ·
+								}
+								Created {{ item.createdAt | date: 'd MMM y' }} ·
+								@if (daysLeft(item); as days) {
+									Expires in {{ days }} {{ days === 1 ? 'day' : 'days' }}
+								} @else {
+									Expires today
+								}
+								·
+								@if (item.lastUsedAt) {
+									Last used {{ item.lastUsedAt | date: 'd MMM, HH:mm' }}
+								} @else {
+									Not used yet
+								}
+							</p>
+						</div>
+						<button
+							type="button"
+							class="wf-button wf-button--sm"
+							[attr.aria-label]="'Revoke ' + label(item)"
+							(click)="revoke(item)"
+						>
+							Revoke
+						</button>
+					</li>
 				}
-			</li>
-			<li>Generating a new token replaces the previous one, so agents using the old URL stop working.</li>
+			</ul>
+		} @else {
+			<p class="wf-meta">No tokens yet. Generate one to connect your first agent.</p>
+		}
+
+		<ul class="mcp-list">
+			<li>Tokens are valid for 30 days. You can keep up to {{ maxTokens }} at once.</li>
+			<li>Revoking a token stops every agent that uses it at once. The others keep working.</li>
 		</ul>
 	</section>
 
@@ -156,7 +222,7 @@
 		<h2 id="mcp-trouble" class="mcp-heading">When it does not connect</h2>
 		<p>
 			Test the URL outside any agent. A list of tools means it works and the problem is the agent's
-			config; "Invalid or missing token" means the token is wrong, expired, or replaced.
+			config; "Invalid or missing token" means the token is wrong, expired, or revoked.
 		</p>
 		<p class="mcp-file">PowerShell</p>
 		<div class="mcp-snippet">
@@ -184,10 +250,10 @@
 		</div>
 		<ul class="mcp-list">
 			<li>
-				Generating a new token revokes the old one, so every agent that used the old URL needs the
-				new one.
+				Check the token list at the top: "Not used yet" or an old "Last used" time means the agent
+				is not reaching the server with that token. An expired or revoked token disappears from the
+				list.
 			</li>
-			<li>Tokens expire after 30 days. The counter at the top shows how many days are left.</li>
 			<li>
 				Apps read their config when they start: after editing it, quit the app fully and open it
 				again.
@@ -208,7 +274,7 @@
 			<li>
 				URLs can end up in server logs and screenshots, which is why the token expires after 30 days.
 			</li>
-			<li>If it leaks, generate a new token: the old one stops working at once.</li>
+			<li>If it leaks, revoke it in the list above: it stops working at once.</li>
 		</ul>
 	</section>
 </section>

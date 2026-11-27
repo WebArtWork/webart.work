@@ -58,9 +58,20 @@ export interface Profile {
 	directions: DevDirection[];
 	/** Other emails their commits may use, for example on another GitHub account. Private to the team. */
 	alternativeEmails?: string[];
-	/** Written by the API when an MCP token is generated; the token itself is never stored. */
-	mcpTokenExpiresAt?: number;
 	createdAt: number;
+}
+
+/** One of the user's MCP tokens as the API lists it. The token itself is shown only once. */
+export interface McpToken {
+	/** The stored hash, used to revoke the token. */
+	id: string;
+	name: string;
+	/** The token's last 4 characters. Empty for tokens made before hints were stored. */
+	hint: string;
+	createdAt: number;
+	expiresAt: number;
+	/** 0 when no agent has used it yet. Updated at most once an hour. */
+	lastUsedAt: number;
 }
 
 /** Private to the user in `uid`. */

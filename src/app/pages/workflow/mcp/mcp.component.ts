@@ -1,13 +1,15 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DatePipe, isPlatformBrowser } from '@angular/common';
 import {
 	ChangeDetectionStrategy,
 	Component,
-	DestroyRef,
 	PLATFORM_ID,
 	computed,
+	effect,
 	inject,
 	signal,
+	untracked,
 } from '@angular/core';
+import { ModalService } from '@wawjs/ngx-ui';
 import {
 	MCP_GUIDES,
 	MCP_PROMPTS,
@@ -20,11 +22,16 @@ import {
 } from '../../../../data/mcp.const';
 import { AuthService } from '../../../feature/auth/auth.service';
 import { ProfilesService } from '../../../feature/workflow/profiles.service';
+import { McpToken } from '../../../interfaces/workflow.interface';
 import { SeoService } from '../../../services/seo.service';
+import { ConfirmDeleteComponent } from '../confirm-delete.component';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Matches MAX_TOKENS in the API (it.webart.work server/mcp/workflow.core.js). */
+const MAX_TOKENS = 10;
 
 @Component({
+	imports: [DatePipe],
 	templateUrl: './mcp.component.html',
 	styleUrl: './mcp.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +40,7 @@ export class McpComponent {
 	private readonly _platformId = inject(PLATFORM_ID);
 	private readonly _authService = inject(AuthService);
 	private readonly _profilesService = inject(ProfilesService);
+	private readonly _modalService = inject(ModalService);
 
 	protected readonly tools = MCP_TOOLS;
 	protected readonly prompts = MCP_PROMPTS;
@@ -43,22 +51,17 @@ export class McpComponent {
 
 	/** The plain token exists only right after generating it; the API keeps just its hash. */
 	protected readonly token = signal('');
+	/** The token just generated, so its row can be marked as new. */
+	protected readonly newId = signal('');
+	protected readonly tokens = signal<McpToken[]>([]);
+	protected readonly loading = signal(true);
+	protected readonly name = signal('');
 	protected readonly generating = signal(false);
 	protected readonly failed = signal('');
 	protected readonly selectedId = signal(MCP_GUIDES[0].id);
 	protected readonly copied = signal('');
+	protected readonly maxTokens = MAX_TOKENS;
 
-	/** Taken from the profile, so the days left survive a reload. */
-	protected readonly expiresAt = computed(() => {
-		const uid = this._authService.user()?.uid;
-
-		return this._profilesService.items().find((item) => item.id === uid)?.mcpTokenExpiresAt ?? 0;
-	});
-	protected readonly daysLeft = computed(() => {
-		const left = this.expiresAt() - Date.now();
-
-		return left > 0 ? Math.ceil(left / DAY) : 0;
-	});
 	protected readonly connectUrl = computed(
 		() => `${MCP_URL}?token=${this.token() || MCP_TOKEN_PLACEHOLDER}`,
 	);
@@ -83,21 +86,77 @@ export class McpComponent {
 			robots: 'noindex, nofollow',
 		});
 
-		this._profilesService.watch();
-		inject(DestroyRef).onDestroy(() => this._profilesService.unwatch());
+		// The token list needs a Firebase ID token, so it loads once the user is known.
+		effect(() => {
+			if (this._authService.user()) {
+				untracked(() => void this._load());
+			}
+		});
 	}
 
 	protected async generate() {
+		if (this.generating()) {
+			return;
+		}
+
 		this.generating.set(true);
 		this.failed.set('');
 
 		try {
-			this.token.set((await this._profilesService.generateToken()).token);
+			const { token, ...created } = await this._profilesService.generateToken(this.name().trim());
+
+			this.token.set(token);
+			this.newId.set(created.id);
+			this.name.set('');
+			this.tokens.update((list) => [created, ...list.filter((item) => item.id !== created.id)]);
 		} catch {
-			this.failed.set('Could not generate the token. Please try again.');
+			this.failed.set(
+				this.tokens().length >= MAX_TOKENS
+					? `You have ${MAX_TOKENS} tokens, the most you can keep. Revoke one first.`
+					: 'Could not generate the token. Please try again.',
+			);
 		} finally {
 			this.generating.set(false);
 		}
+	}
+
+	/** Hides the new URL for good; the token keeps working. */
+	protected dismiss() {
+		this.token.set('');
+		this.newId.set('');
+	}
+
+	protected revoke(item: McpToken) {
+		this._modalService.show({
+			component: ConfirmDeleteComponent,
+			size: 'small',
+			ariaLabelledBy: 'confirm-delete-title',
+			heading: 'Revoke token',
+			message: `Revoke "${this.label(item)}"? Agents using it stop working at once. This cannot be undone.`,
+			action: 'Revoke',
+			confirm: async () => {
+				try {
+					await this._profilesService.revokeToken(item.id);
+					this.tokens.update((list) => list.filter((token) => token.id !== item.id));
+
+					if (this.newId() === item.id) {
+						this.dismiss();
+					}
+
+					return true;
+				} catch {
+					return false;
+				}
+			},
+		});
+	}
+
+	protected label(item: McpToken) {
+		return item.name || (item.hint ? `Token ending in ${item.hint}` : 'Unnamed token');
+	}
+
+	protected daysLeft(item: McpToken) {
+		return Math.max(0, Math.ceil((item.expiresAt - Date.now()) / DAY));
 	}
 
 	protected async copy(key: string, text: string) {
@@ -111,6 +170,18 @@ export class McpComponent {
 			setTimeout(() => this.copied.update((current) => (current === key ? '' : current)), 2000);
 		} catch {
 			this.copied.set('');
+		}
+	}
+
+	private async _load() {
+		this.loading.set(true);
+
+		try {
+			this.tokens.set(await this._profilesService.listTokens());
+		} catch {
+			this.failed.set('Could not load your tokens. Reload the page to try again.');
+		} finally {
+			this.loading.set(false);
 		}
 	}
 

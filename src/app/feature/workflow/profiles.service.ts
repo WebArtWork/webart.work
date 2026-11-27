@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { DevDirection } from '../../../data/workflow.const';
-import { Profile } from '../../interfaces/workflow.interface';
+import { McpToken, Profile } from '../../interfaces/workflow.interface';
 import { AuthService } from '../auth/auth.service';
 import { getDb } from '../firebase/firebase-app';
 import { FirestoreCollection } from '../firebase/firestore-collection';
@@ -64,11 +64,27 @@ export class ProfilesService extends FirestoreCollection<Profile> {
 		}
 	}
 
-	/** Returns the plain token once; the API only keeps its hash. */
-	async generateToken() {
-		const response = await this._api('/mcp-token', { method: 'POST' });
+	/** The signed-in user's active MCP tokens, newest first. Never includes the tokens themselves. */
+	async listTokens() {
+		const response = await this._api('/mcp-tokens', { method: 'GET' });
 
-		return (await response.json()) as { token: string; expiresAt: number };
+		return ((await response.json()) as { tokens: McpToken[] }).tokens;
+	}
+
+	/** Returns the plain token once; the API only keeps its hash. Other tokens keep working. */
+	async generateToken(name: string) {
+		const response = await this._api('/mcp-token', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name }),
+		});
+
+		return (await response.json()) as McpToken & { token: string };
+	}
+
+	/** Agents using this token stop working at once. */
+	async revokeToken(id: string) {
+		await this._api(`/mcp-token/${encodeURIComponent(id)}`, { method: 'DELETE' });
 	}
 
 	/** Uploads a resized avatar to Cloudflare through the API and returns its public URL. */

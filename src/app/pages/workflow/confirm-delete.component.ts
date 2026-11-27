@@ -10,6 +10,8 @@ export class ConfirmDeleteComponent {
 	// Assigned by ModalService from the modal config.
 	heading = 'Delete';
 	message = '';
+	/** The confirm button's label, e.g. 'Revoke'. */
+	action = 'Delete';
 	confirm!: () => Promise<boolean>;
 	close!: () => void;
 
