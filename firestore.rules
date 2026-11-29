@@ -121,5 +121,28 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid;
       allow delete: if isAllowed() && resource.data.uid == request.auth.uid;
     }
+
+    // Projects of the AI framework agent apps (ai-constructor-app and the apps built from it, such
+    // as wawCode). Each Google account reads and writes only its own. A project groups sessions of
+    // one agent address; the agent token never leaves the device, so it is not stored here.
+    function isValidAgentProject() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.agentUrl is string && data.agentUrl.size() > 0 && data.agentUrl.size() <= 300
+        && data.sessionIds is list && data.sessionIds.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /agentApps/{appId}/users/{uid}/projects/{projectId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create: if isGoogleUser() && request.auth.uid == uid
+        && isValidAgentProject()
+        && request.resource.data.createdAt == request.time;
+      allow update: if isGoogleUser() && request.auth.uid == uid
+        && isValidAgentProject()
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
   }
 }
