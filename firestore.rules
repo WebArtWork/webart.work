@@ -135,6 +135,42 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    // Settings of an agent app that follow the account (ai-constructor-app 0.3 and later): theme and
+    // language only. Each Google account reads and writes only its own.
+    function isValidAgentSettings() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['theme', 'language', 'updatedAt'])
+        && (!('theme' in data) || data.theme in ['light', 'dark'])
+        && (!('language' in data) || (data.language is string
+          && data.language.size() >= 2 && data.language.size() <= 8))
+        && data.updatedAt == request.time;
+    }
+
+    match /agentApps/{appId}/users/{uid} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create, update: if isGoogleUser() && request.auth.uid == uid
+        && appId.size() <= 64
+        && isValidAgentSettings();
+    }
+
+    // Agent addresses saved to the account, so every device can offer them. Never a token: the field
+    // allow-list leaves no place for one, and tokens stay in each device's storage.
+    function isValidSavedAgent() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['url', 'name', 'updatedAt'])
+        && data.url is string && data.url.size() > 0 && data.url.size() <= 300
+        && data.name is string && data.name.size() <= 80
+        && data.updatedAt == request.time;
+    }
+
+    match /agentApps/{appId}/users/{uid}/agents/{agentId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create, update: if isGoogleUser() && request.auth.uid == uid
+        && agentId.size() <= 32
+        && isValidSavedAgent();
+    }
+
+    // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
     match /agentApps/{appId}/users/{uid}/projects/{projectId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == uid;
       allow create: if isGoogleUser() && request.auth.uid == uid
