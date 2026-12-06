@@ -1,0 +1,1 @@
+import{At as h,Ht as mi,U as Kl,a as ae,f as i,o as ne,zt as m8}from"./main-7BDFLV5X.js";function d(c){let a=h(ae),m=h(ne);if(!m8(h(mi)))return;let n=h(i);n.begin();let r=!1;Kl(()=>{let t=m.language();t&&a.loadTranslations(t).then(()=>a.loadExtraTranslations([`/i18n/${c}/`],{language:t})).finally(()=>{r||(r=!0,n.end())})})}export{d as t};

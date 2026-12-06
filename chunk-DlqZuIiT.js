@@ -1,0 +1,1 @@
+import{t as m}from"./chunk-COt1Cabd.js";import{$ as R}from"./main-7BDFLV5X.js";var a=class o extends m{constructor(){super(`roadmaps`,!1,!0)}static ɵfac=function(e){return new(e||o)};static ɵprov=R({token:o,factory:o.ɵfac,providedIn:`root`})};export{a as t};
