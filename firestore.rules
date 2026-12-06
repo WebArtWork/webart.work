@@ -170,6 +170,70 @@ service cloud.firestore {
         && isValidSavedAgent();
     }
 
+    // Remote launch (wawCode app, docs/relay.md in code.webart.work): one Google account, several
+    // devices. A device that runs the agent (the host) lists itself and carries out the commands the
+    // account's other devices write; the answers go to a log they read with onSnapshot. Never a
+    // token: the field allow-lists leave no place for one. Commands, sessions and log entries carry
+    // `expireAt`; set a TTL policy on it for the collection groups `commands`, `sessions` and `log`.
+    match /agentApps/{appId}/users/{uid}/devices/{deviceId} {
+      function isDeviceOwner() {
+        return isGoogleUser() && request.auth.uid == uid;
+      }
+
+      function keysOnly(keys) {
+        return request.resource.data.keys().hasOnly(keys);
+      }
+
+      allow read, delete: if isDeviceOwner();
+      allow create, update: if isDeviceOwner()
+        && appId.size() <= 64
+        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.platform is string
+        && request.resource.data.platform.size() <= 40
+        && request.resource.data.agentName is string
+        && request.resource.data.agentName.size() <= 80
+        && request.resource.data.allowRemoteApprovals is bool
+        && request.resource.data.lastSeen == request.time;
+
+      // The host reads the pending ones and answers with status, error and resultSessionId.
+      match /commands/{commandId} {
+        allow read, delete: if isDeviceOwner();
+        allow create: if isDeviceOwner()
+          && keysOnly(['type', 'status', 'sessionId', 'text', 'callId', 'decision', 'createdAt', 'expireAt'])
+          && request.resource.data.status == 'pending'
+          && request.resource.data.type in ['message', 'approval', 'cancel', 'createSession']
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.expireAt is timestamp
+          && (!('text' in request.resource.data)
+            || (request.resource.data.text is string && request.resource.data.text.size() <= 8000));
+        allow update: if isDeviceOwner()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'error', 'resultSessionId'])
+          && request.resource.data.status in ['pending', 'running', 'done', 'error'];
+      }
+
+      match /sessions/{sessionId} {
+        allow read, delete: if isDeviceOwner();
+        allow create, update: if isDeviceOwner()
+          && keysOnly(['title', 'updatedAt', 'expireAt'])
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.expireAt is timestamp
+          && (!('title' in request.resource.data)
+            || (request.resource.data.title is string && request.resource.data.title.size() <= 120));
+
+        match /log/{entryId} {
+          allow read, delete: if isDeviceOwner();
+          allow create: if isDeviceOwner()
+            && keysOnly(['n', 'kind', 'type', 'text', 'json', 'expireAt'])
+            && request.resource.data.n is number
+            && request.resource.data.kind in ['user', 'event']
+            && request.resource.data.expireAt is timestamp;
+        }
+      }
+    }
+
     // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
     match /agentApps/{appId}/users/{uid}/projects/{projectId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == uid;
