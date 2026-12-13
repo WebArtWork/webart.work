@@ -37,6 +37,69 @@ service cloud.firestore {
       allow write: if isAllowed();
     }
 
+    // @wawjs/ngx-feedback: people discuss a page of a project in chat sessions, and the team reads them with
+    // the webart-work MCP. Anyone signed in (anonymous too) starts a session or writes a message; only the
+    // team changes or removes them (marks messages used, replies). `projectId` is a document in `projects`.
+    // A page id is `<projectId>_<path with / as ~>`, `<projectId>_new` for ideas of new pages.
+    function isFeedbackPageId(projectId, pageId) {
+      return pageId is string
+        && pageId.size() <= 400
+        && pageId.matches('^' + projectId + '_.+$');
+    }
+
+    function isFeedbackProject(projectId) {
+      return projectId is string
+        && projectId.size() <= 200
+        && exists(/databases/$(database)/documents/projects/$(projectId));
+    }
+
+    // What a page is for, written by the team, shown at the top of the panel.
+    match /feedbackPages/{pageId} {
+      allow read: if true;
+      allow write: if isAllowed();
+    }
+
+    match /feedbackSessions/{sessionId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['projectId', 'pageId', 'path', 'kind', 'title', 'userId', 'userName', 'createdAt'])
+        && request.resource.data.keys().hasAll(['projectId', 'pageId', 'path', 'kind', 'title', 'userId', 'userName', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && isFeedbackProject(request.resource.data.projectId)
+        && isFeedbackPageId(request.resource.data.projectId, request.resource.data.pageId)
+        && request.resource.data.kind in ['page', 'idea']
+        && request.resource.data.path is string
+        && request.resource.data.path.size() <= 300
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() <= 60
+        && request.resource.data.createdAt is int;
+      allow update, delete: if isAllowed();
+    }
+
+    // Every message carries its session, page and author, and `isUsed` (the team built something from it).
+    match /feedbackMessages/{messageId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['projectId', 'sessionId', 'pageId', 'userId', 'userName', 'text', 'createdAt', 'isUsed', 'fromTeam'])
+        && request.resource.data.keys().hasAll(['projectId', 'sessionId', 'pageId', 'userId', 'userName', 'text', 'createdAt', 'isUsed', 'fromTeam'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.isUsed == false
+        && request.resource.data.fromTeam == false
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() <= 60
+        && request.resource.data.createdAt is int
+        && request.resource.data.sessionId is string
+        && get(/databases/$(database)/documents/feedbackSessions/$(request.resource.data.sessionId)).data.projectId == request.resource.data.projectId
+        && get(/databases/$(database)/documents/feedbackSessions/$(request.resource.data.sessionId)).data.pageId == request.resource.data.pageId;
+      allow update, delete: if isAllowed();
+    }
+
     // Every allowed user can read profiles (names and avatars on the timeline); only the owner writes theirs.
     match /profiles/{uid} {
       allow read: if isAllowed();
