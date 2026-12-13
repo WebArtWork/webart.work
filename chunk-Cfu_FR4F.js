@@ -1,0 +1,1 @@
+import{t as m}from"./chunk-tnobnBOJ.js";import{$ as R}from"./main-M5J452EY.js";var e=class t extends m{constructor(){super(`projects`,!1,!0)}static ɵfac=function(c){return new(c||t)};static ɵprov=R({token:t,factory:t.ɵfac,providedIn:`root`})};export{e as t};

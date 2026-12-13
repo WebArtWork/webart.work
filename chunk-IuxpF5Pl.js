@@ -1,0 +1,1 @@
+import{L as ne,P as jn,S as _,U as xe,_ as Vn,b as Yn,c as Jn,d as M,i as D,k as g,l as Kn,n as C,t as $,u as Kt,v as Wt,x as Zn}from"./chunk-CaNKOLEw.js";M(`firebase`,`13.5.0`,`app`);export{Yn as getApps,Kt as initializeApp};
