@@ -23,7 +23,7 @@ const { SERVICES } = load('src/data/service.const.ts');
 const { STARTUPS } = load('src/data/startup.const.ts');
 const { PARTNERS } = load('src/data/partner.const.ts');
 const pages = [
-	{ route: '/', title: 'Web & mobile development', subtitle: 'A freelance community based in Ukraine', category: 'Web Art Work', artwork: 'home' },
+	{ route: '/', title: 'Web, mobile & desktop apps', subtitle: 'A freelance community based in Ukraine', category: 'Web Art Work', artwork: 'home' },
 	{ route: '/services', title: 'Services we provide', subtitle: 'Development, cloud, consulting and marketing', category: 'Web Art Work', image: '/service/web_development.jpg' },
 	{ route: '/solutions', title: 'What we build', subtitle: 'Websites, apps, CRM, AI, blockchain and more', category: 'Web Art Work', image: '/service/system_integration.jpg' },
 	{ route: '/partners', title: 'Our partners', subtitle: 'Businesses we build sites, apps and CRM for', category: 'Web Art Work', image: '/service/client_onboarding_implementation.jpg' },

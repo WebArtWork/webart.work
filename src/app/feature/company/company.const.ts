@@ -13,13 +13,13 @@ export const COMPANY_FALLBACK: Company = {
 	name: 'Web Art Work',
 	title: 'Digital Solutions',
 	description:
-		"Web freelancer's community based in Ukraine with over 10 years in app and web development.",
+		"Freelance community based in Ukraine with over 10 years in web, mobile and desktop app development.",
 	image: 'https://webart.work/seo/home.jpg',
 };
 
 export const HOME_META = {
-	title: 'Web Art Work: Web & Mobile App Development in Ukraine',
+	title: 'Web Art Work: Web, Mobile & Desktop App Development in Ukraine',
 	titleSuffix: '',
 	description:
-		'Ukrainian freelance community building websites, web and mobile apps for clients and our own startups. Over 10 years of delivery and a free consultation.',
+		'Ukrainian freelance community building websites, web, mobile and desktop apps for clients and our own startups. 10+ years and a free consultation.',
 };

@@ -167,7 +167,7 @@ export class SeoService {
 				logo: `${SITE_ORIGIN}/logo.png`,
 				image: seoCardImage('/'),
 				description: t(
-					"Web freelancer's community based in Ukraine with over 10 years in app and web development.",
+					"Freelance community based in Ukraine with over 10 years in web, mobile and desktop app development.",
 				),
 				sameAs: [
 					'https://www.linkedin.com/company/wawjs',
