@@ -254,7 +254,7 @@ service cloud.firestore {
       allow read, delete: if isDeviceOwner();
       allow create, update: if isDeviceOwner()
         && appId.size() <= 64
-        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen'])
+        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -263,6 +263,11 @@ service cloud.firestore {
         && request.resource.data.agentName is string
         && request.resource.data.agentName.size() <= 80
         && request.resource.data.allowRemoteApprovals is bool
+        // Optional: the computer behind several agents, and the limits of the account behind this one.
+        && (!('machineId' in request.resource.data)
+          || (request.resource.data.machineId is string && request.resource.data.machineId.size() <= 64))
+        && (!('usage' in request.resource.data)
+          || (request.resource.data.usage is string && request.resource.data.usage.size() <= 2000))
         && request.resource.data.lastSeen == request.time;
 
       // The host reads the pending ones and answers with status, error and resultSessionId.
