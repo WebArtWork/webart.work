@@ -254,7 +254,7 @@ service cloud.firestore {
       allow read, delete: if isDeviceOwner();
       allow create, update: if isDeviceOwner()
         && appId.size() <= 64
-        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage'])
+        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -268,6 +268,9 @@ service cloud.firestore {
           || (request.resource.data.machineId is string && request.resource.data.machineId.size() <= 64))
         && (!('usage' in request.resource.data)
           || (request.resource.data.usage is string && request.resource.data.usage.size() <= 2000))
+        // Optional: the longest prompt the device takes.
+        && (!('maxPrompt' in request.resource.data)
+          || (request.resource.data.maxPrompt is int && request.resource.data.maxPrompt <= 100000))
         && request.resource.data.lastSeen == request.time;
 
       // The host reads the pending ones and answers with status, error and resultSessionId.
@@ -280,7 +283,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && request.resource.data.expireAt is timestamp
           && (!('text' in request.resource.data)
-            || (request.resource.data.text is string && request.resource.data.text.size() <= 8000));
+            || (request.resource.data.text is string && request.resource.data.text.size() <= 70000));
         allow update: if isDeviceOwner()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'error', 'resultSessionId'])
           && request.resource.data.status in ['pending', 'running', 'done', 'error'];
