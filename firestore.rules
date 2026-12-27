@@ -390,6 +390,25 @@ service cloud.firestore {
           || agentOrg(appId, orgId).ownerUid == request.auth.uid);
     }
 
+    // wawCode: how far an issue of a project is. The issue itself stays on GitHub.
+    function isValidAgentIssue(issueId) {
+      let data = request.resource.data;
+      return issueId.size() <= 200
+        && data.keys().hasOnly(['state', 'updatedAt'])
+        && data.state in ['new', 'planning', 'ready', 'progress', 'review', 'testing', 'approved', 'done']
+        && data.updatedAt == request.time;
+    }
+
+    match /agentApps/{appId}/users/{uid}/projects/{projectId}/issues/{issueId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create, update: if isGoogleUser() && request.auth.uid == uid && isValidAgentIssue(issueId);
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/issues/{issueId} {
+      allow read, delete: if isAgentOrgMember(appId, orgId);
+      allow create, update: if isAgentOrgMember(appId, orgId) && isValidAgentIssue(issueId);
+    }
+
     // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
     match /agentApps/{appId}/users/{uid}/projects/{projectId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == uid;
