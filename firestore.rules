@@ -340,6 +340,56 @@ service cloud.firestore {
       allow delete: if isVerifiedGoogleUser() && resource.data.ownerUid == request.auth.uid;
     }
 
+    // What an organization shares: its projects, and the devices its members list in it. A listed
+    // device is only a name; it gives nobody access to it.
+    function agentOrg(appId, orgId) {
+      return get(/databases/$(database)/documents/agentApps/$(appId)/orgs/$(orgId)).data;
+    }
+
+    function isAgentOrgMember(appId, orgId) {
+      return isGoogleUser() && request.auth.token.email_verified == true
+        && request.auth.token.email in agentOrg(appId, orgId).members;
+    }
+
+    function isValidAgentOrgProject() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['name', 'sessionIds', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.sessionIds is list && data.sessionIds.size() <= 500
+        && data.updatedAt == request.time;
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/projects/{projectId} {
+      allow read: if isAgentOrgMember(appId, orgId);
+      allow create: if isAgentOrgMember(appId, orgId) && isValidAgentOrgProject()
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAgentOrgMember(appId, orgId) && isValidAgentOrgProject()
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAgentOrgMember(appId, orgId)
+        && agentOrg(appId, orgId).ownerUid == request.auth.uid;
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/devices/{deviceId} {
+      function isValidAgentOrgDevice() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['name', 'agents', 'ownerUid', 'ownerEmail', 'updatedAt'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+          && data.agents is list && data.agents.size() <= 20
+          && data.ownerUid == request.auth.uid
+          && data.ownerEmail == request.auth.token.email
+          && deviceId.size() <= 200 && deviceId.matches(request.auth.uid + '_.+')
+          && data.updatedAt == request.time;
+      }
+
+      allow read: if isAgentOrgMember(appId, orgId);
+      allow create: if isAgentOrgMember(appId, orgId) && isValidAgentOrgDevice();
+      allow update: if isAgentOrgMember(appId, orgId) && isValidAgentOrgDevice()
+        && resource.data.ownerUid == request.auth.uid;
+      allow delete: if isAgentOrgMember(appId, orgId)
+        && (resource.data.ownerUid == request.auth.uid
+          || agentOrg(appId, orgId).ownerUid == request.auth.uid);
+    }
+
     // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
     match /agentApps/{appId}/users/{uid}/projects/{projectId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == uid;
