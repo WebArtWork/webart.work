@@ -306,6 +306,40 @@ service cloud.firestore {
       }
     }
 
+    // Organizations of the wawCode app: shared by their members, who are listed by email. Members read;
+    // only the owner changes, except that a member can leave.
+    function isValidAgentOrg() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['name', 'ownerUid', 'ownerEmail', 'members', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.members is list && data.members.size() > 0 && data.members.size() <= 100
+        && data.ownerEmail in data.members
+        && data.updatedAt == request.time;
+    }
+
+    // A member is found by email, so the email must be proven to belong to the account.
+    function isVerifiedGoogleUser() {
+      return isGoogleUser() && request.auth.token.email_verified == true;
+    }
+
+    match /agentApps/{appId}/orgs/{orgId} {
+      allow read: if isVerifiedGoogleUser() && request.auth.token.email in resource.data.members;
+      allow create: if isVerifiedGoogleUser() && appId.size() <= 64
+        && isValidAgentOrg()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerEmail == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+      allow update: if isVerifiedGoogleUser() && isValidAgentOrg()
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.ownerEmail == resource.data.ownerEmail
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (resource.data.ownerUid == request.auth.uid
+          || (request.auth.token.email in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedAt'])
+            && request.resource.data.members == resource.data.members.removeAll([request.auth.token.email])));
+      allow delete: if isVerifiedGoogleUser() && resource.data.ownerUid == request.auth.uid;
+    }
+
     // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
     match /agentApps/{appId}/users/{uid}/projects/{projectId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == uid;
