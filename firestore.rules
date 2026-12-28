@@ -217,7 +217,11 @@ service cloud.firestore {
       let names = data.get('sessionNames', {});
       let before = resource == null ? {} : resource.data.get('sessionNames', {});
       return names is map && names.size() <= 500
-        && names.diff(before).affectedKeys().size() <= 1;
+        && names.diff(before).affectedKeys().size() <= 1
+        // Split again it must be the same list, so every name is a text of one line, 1 to 120 characters long.
+        && (names.size() == 0
+          || names.values().join('\n').split('\n') == names.values()
+            && names.values().join('\n').matches('^[^\n]{1,120}(\n[^\n]{1,120})*$'));
     }
 
     function isValidAgentProject() {
