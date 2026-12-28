@@ -192,9 +192,20 @@ service cloud.firestore {
     // Projects of the AI framework agent apps (ai-constructor-app and the apps built from it, such
     // as wawCode). Each Google account reads and writes only its own. A project groups sessions of
     // one agent address; the agent token never leaves the device, so it is not stored here.
+    // The GitHub repositories of a project: "owner/name", nothing else, so that they are safe to use in a link.
+    function hasValidRepositories(data) {
+      return !('repositories' in data)
+        || (data.repositories is list && data.repositories.size() <= 100
+          && (data.repositories.size() == 0
+            // Split again it must be the same list, so no entry holds a comma.
+            || data.repositories.join(',').split(',') == data.repositories
+              && data.repositories.join(',').matches('^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}(,[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})*$')));
+    }
+
     function isValidAgentProject() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'repositories', 'createdAt', 'updatedAt'])
+        && hasValidRepositories(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.agentUrl is string && data.agentUrl.size() > 0 && data.agentUrl.size() <= 300
         && data.sessionIds is list && data.sessionIds.size() <= 500
@@ -254,7 +265,7 @@ service cloud.firestore {
       allow read, delete: if isDeviceOwner();
       allow create, update: if isDeviceOwner()
         && appId.size() <= 64
-        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt'])
+        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt', 'model'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -268,6 +279,9 @@ service cloud.firestore {
           || (request.resource.data.machineId is string && request.resource.data.machineId.size() <= 64))
         && (!('usage' in request.resource.data)
           || (request.resource.data.usage is string && request.resource.data.usage.size() <= 2000))
+        // Optional: the model that new sessions of the agent run on.
+        && (!('model' in request.resource.data)
+          || (request.resource.data.model is string && request.resource.data.model.size() <= 200))
         // Optional: the longest prompt the device takes.
         && (!('maxPrompt' in request.resource.data)
           || (request.resource.data.maxPrompt is int && request.resource.data.maxPrompt <= 100000))
@@ -357,7 +371,8 @@ service cloud.firestore {
 
     function isValidAgentOrgProject() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'sessionIds', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'sessionIds', 'repositories', 'createdAt', 'updatedAt'])
+        && hasValidRepositories(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.sessionIds is list && data.sessionIds.size() <= 500
         && data.updatedAt == request.time;
@@ -485,6 +500,84 @@ service cloud.firestore {
     match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/issues/{issueId} {
       allow read, delete: if isAgentOrgMember(appId, orgId);
       allow create, update: if isAgentOrgMember(appId, orgId) && isValidAgentIssue(issueId);
+    }
+
+    // wawCode: who did a task or wrote a finding. `id` is the same however the agent was reached; never an address.
+    function isAgentWorker(worker) {
+      return worker is map
+        && worker.keys().hasOnly(['id', 'agent', 'model', 'device'])
+        && worker.keys().hasAll(['id', 'agent', 'model', 'device'])
+        && worker.id is string && worker.id.size() > 0 && worker.id.size() <= 200
+        && worker.agent is string && worker.agent.size() <= 200
+        && worker.model is string && worker.model.size() <= 200
+        && worker.device is string && worker.device.size() <= 200;
+    }
+
+    // The small tasks of an issue, each done by an LLM on a device that a person picks.
+    function isValidAgentTask(issueId, taskId) {
+      let data = request.resource.data;
+      return issueId.size() <= 200 && taskId.size() <= 64
+        && data.keys().hasOnly(['title', 'text', 'order', 'state', 'worker', 'sessionId', 'pullUrl', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.text is string && data.text.size() <= 4000
+        && data.order is number
+        && data.state in ['open', 'working', 'review', 'done']
+        && (data.worker == null || isAgentWorker(data.worker))
+        && (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 200))
+        && (!('pullUrl' in data) || (data.pullUrl is string && data.pullUrl.size() <= 300))
+        && data.updatedAt == request.time;
+    }
+
+    // Who did the work stays: that LLM and device cannot review it, whatever is picked later.
+    function keepsAgentTask() {
+      return request.resource.data.createdAt == resource.data.createdAt
+        && (resource.data.worker == null || request.resource.data.worker == resource.data.worker);
+    }
+
+    // The task of a pull request says who may not review it, so it is unlinked before it can be deleted.
+    function isLinkedAgentTask() {
+      return resource.data.worker != null && resource.data.get('pullUrl', '') != '';
+    }
+
+    // A review finding that a person marked as wrong, with the reason in their own words.
+    function isValidAgentFinding(findingId) {
+      let data = request.resource.data;
+      return findingId.size() <= 64
+        && data.keys().hasOnly(['worker', 'pullUrl', 'path', 'line', 'text', 'reason', 'byUid', 'createdAt'])
+        && isAgentWorker(data.worker)
+        && data.pullUrl is string && data.pullUrl.size() > 0 && data.pullUrl.size() <= 300
+        && data.path is string && data.path.size() <= 500
+        && (data.get('line', null) == null || data.line is number)
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.reason is string && data.reason.size() > 0 && data.reason.size() <= 1000
+        && data.byUid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    match /agentApps/{appId}/users/{uid}/projects/{projectId}/issues/{issueId}/tasks/{taskId} {
+      allow read: if isGoogleUser() && request.auth.uid == uid;
+      allow delete: if isGoogleUser() && request.auth.uid == uid && !isLinkedAgentTask();
+      allow create: if isGoogleUser() && request.auth.uid == uid && isValidAgentTask(issueId, taskId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isGoogleUser() && request.auth.uid == uid && isValidAgentTask(issueId, taskId) && keepsAgentTask();
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/issues/{issueId}/tasks/{taskId} {
+      allow read: if isAgentOrgMember(appId, orgId);
+      allow delete: if isAgentOrgMember(appId, orgId) && !isLinkedAgentTask();
+      allow create: if isAgentOrgMember(appId, orgId) && isValidAgentTask(issueId, taskId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAgentOrgMember(appId, orgId) && isValidAgentTask(issueId, taskId) && keepsAgentTask();
+    }
+
+    match /agentApps/{appId}/users/{uid}/projects/{projectId}/findings/{findingId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create: if isGoogleUser() && request.auth.uid == uid && isValidAgentFinding(findingId);
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/findings/{findingId} {
+      allow read, delete: if isAgentOrgMember(appId, orgId);
+      allow create: if isAgentOrgMember(appId, orgId) && isValidAgentFinding(findingId);
     }
 
     // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
