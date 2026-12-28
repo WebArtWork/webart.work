@@ -202,10 +202,33 @@ service cloud.firestore {
               && data.repositories.join(',').matches('^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}(,[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})*$')));
     }
 
+    // The GitHub organizations and profiles whose repositories are offered: of an account, or of an organization.
+    function hasValidGithubAccounts(data) {
+      return !('githubAccounts' in data)
+        || (data.githubAccounts is list && data.githubAccounts.size() <= 50
+          && (data.githubAccounts.size() == 0
+            || data.githubAccounts.join(',').split(',') == data.githubAccounts
+              && data.githubAccounts.join(',').matches('^[A-Za-z0-9-]{1,39}(,[A-Za-z0-9-]{1,39})*$')));
+    }
+
+    // The names people gave the sessions of a project, by the session's id. One changes at a time, and the others stay
+    // as they were; a project without the field has no names.
+    function hasValidSessionNames(data) {
+      let names = data.get('sessionNames', {});
+      let before = resource == null ? {} : resource.data.get('sessionNames', {});
+      return names is map && names.size() <= 500
+        && names.diff(before).affectedKeys().size() <= 1
+        // Split again it must be the same list, so every name is a text of one line, 1 to 120 characters long.
+        && (names.size() == 0
+          || names.values().join('\n').split('\n') == names.values()
+            && names.values().join('\n').matches('^[^\n]{1,120}(\n[^\n]{1,120})*$'));
+    }
+
     function isValidAgentProject() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'repositories', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'sessionNames', 'repositories', 'createdAt', 'updatedAt'])
         && hasValidRepositories(data)
+        && hasValidSessionNames(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.agentUrl is string && data.agentUrl.size() > 0 && data.agentUrl.size() <= 300
         && data.sessionIds is list && data.sessionIds.size() <= 500
@@ -214,10 +237,11 @@ service cloud.firestore {
     }
 
     // Settings of an agent app that follow the account (ai-constructor-app 0.3 and later): theme and
-    // language only. Each Google account reads and writes only its own.
+    // language, and the GitHub organizations of the wawCode app. Each Google account reads and writes only its own.
     function isValidAgentSettings() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['theme', 'language', 'updatedAt'])
+      return data.keys().hasOnly(['theme', 'language', 'githubAccounts', 'updatedAt'])
+        && hasValidGithubAccounts(data)
         && (!('theme' in data) || data.theme in ['light', 'dark'])
         && (!('language' in data) || (data.language is string
           && data.language.size() >= 2 && data.language.size() <= 8))
@@ -324,10 +348,11 @@ service cloud.firestore {
     }
 
     // Organizations of the wawCode app: shared by their members, who are listed by email. Members read;
-    // only the owner changes, except that a member can leave.
+    // only the owner changes, except that a member can leave and change the GitHub organizations.
     function isValidAgentOrg() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'ownerUid', 'ownerEmail', 'members', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'ownerUid', 'ownerEmail', 'members', 'githubAccounts', 'createdAt', 'updatedAt'])
+        && hasValidGithubAccounts(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.members is list && data.members.size() > 0 && data.members.size() <= 100
         && data.ownerEmail in data.members
@@ -352,6 +377,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && (resource.data.ownerUid == request.auth.uid
           || (request.auth.token.email in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['githubAccounts', 'updatedAt']))
+          || (request.auth.token.email in resource.data.members
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedAt'])
             && request.resource.data.members == resource.data.members.removeAll([request.auth.token.email])));
       allow delete: if isVerifiedGoogleUser() && resource.data.ownerUid == request.auth.uid;
@@ -371,8 +398,9 @@ service cloud.firestore {
 
     function isValidAgentOrgProject() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'sessionIds', 'repositories', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'sessionIds', 'sessionNames', 'repositories', 'createdAt', 'updatedAt'])
         && hasValidRepositories(data)
+        && hasValidSessionNames(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.sessionIds is list && data.sessionIds.size() <= 500
         && data.updatedAt == request.time;
