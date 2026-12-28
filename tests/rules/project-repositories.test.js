@@ -46,7 +46,7 @@ test('a repository is an owner and a name, at most 100 of them', async () => {
 	const many = (count) => Array.from({ length: count }, (_, index) => `owner/name-${index}`);
 	for (const path of [OWN, SHARED]) {
 		await assertSucceeds(save('ann', path, many(100)));
-		for (const wrong of [many(101), ['name'], [''], ['o/r', ''], ['https://github.com/o/r'], ['o/r/issues'], ['o/r?x=1'], ['o/r,o/s x'], [`o/${'x'.repeat(101)}`], [1], [{ name: 'o/r' }], 'o/r', null]) {
+		for (const wrong of [many(101), ['name'], [''], ['o/r', ''], ['https://github.com/o/r'], ['o/r/issues'], ['o/r?x=1'], ['o/r,o/s'], ['o/r,o/s x'], [`o/${'x'.repeat(101)}`], [1], [{ name: 'o/r' }], 'o/r', null]) {
 			await assertFails(save('ann', path, wrong));
 		}
 	}

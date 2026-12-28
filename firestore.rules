@@ -197,7 +197,9 @@ service cloud.firestore {
       return !('repositories' in data)
         || (data.repositories is list && data.repositories.size() <= 100
           && (data.repositories.size() == 0
-            || data.repositories.join(',').matches('^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}(,[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})*$')));
+            // Split again it must be the same list, so no entry holds a comma.
+            || data.repositories.join(',').split(',') == data.repositories
+              && data.repositories.join(',').matches('^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}(,[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})*$')));
     }
 
     function isValidAgentProject() {
