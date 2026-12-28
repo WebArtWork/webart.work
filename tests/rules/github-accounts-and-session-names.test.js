@@ -64,7 +64,7 @@ test('the owner and every member name a session, one at a time', async () => {
 	await assertFails(updateDoc(doc(as('ann'), SHARED), { sessionNames: 'text', updatedAt: serverTimestamp() }));
 	for (const wrong of [42, '', null, ['a'], { a: 'b' }, 'x'.repeat(121), 'two\nlines']) await assertFails(name('ann', SHARED, 's_1', wrong));
 	await assertSucceeds(name('ann', SHARED, 's_1', 'Кошик: знижка, "2 + 1" '.padEnd(120, 'x')));
-	await assertSucceeds(name('ann', SHARED, 's_1', deleteField()));
 	// Not all the names at once either, by leaving the field out.
 	await assertFails(updateDoc(doc(as('ann'), SHARED), { sessionNames: deleteField(), updatedAt: serverTimestamp() }));
+	await assertSucceeds(name('ann', SHARED, 's_1', deleteField()));
 });
