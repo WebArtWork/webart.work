@@ -38,6 +38,9 @@ test('the owner of a project and the members of an organization write tasks, nob
 		await assertSucceeds(updateDoc(doc(as(uid), path), { state: 'working', worker: worker(), sessionId: 's1', updatedAt: serverTimestamp() }));
 		await assertSucceeds(updateDoc(doc(as(uid), path), { state: 'review', pullUrl: 'https://github.com/o/r/pull/1', updatedAt: serverTimestamp() }));
 		await assertSucceeds(getDocs(collection(as(uid), `${project}/issues/i1/tasks`)));
+		// The pull request says whose work it is, so the task stays while it is linked.
+		await assertFails(deleteDoc(doc(as(uid), path)));
+		await assertSucceeds(updateDoc(doc(as(uid), path), { pullUrl: '', updatedAt: serverTimestamp() }));
 		await assertSucceeds(deleteDoc(doc(as(uid), path)));
 	}
 	for (const [uid, project] of [['bob', OWN], ['stranger', OWN], ['stranger', SHARED]]) {
@@ -86,10 +89,21 @@ test('a finding is written in the own name, never changed, and read by the membe
 	await assertFails(getDoc(doc(as('bob'), `${OWN}/findings/f1`)));
 });
 
+test('a linked device may say its model', async () => {
+	const path = 'agentApps/waw-code/users/ann/devices/d1';
+	const device = (extra) => ({ name: 'PC', platform: 'win32', agentName: 'Codex: Work', allowRemoteApprovals: false, lastSeen: serverTimestamp(), ...extra });
+	await assertSucceeds(setDoc(doc(as('ann'), path), device({})));
+	await assertSucceeds(setDoc(doc(as('ann'), path), device({ model: 'x'.repeat(200) })));
+	for (const model of ['x'.repeat(201), 5]) await assertFails(setDoc(doc(as('ann'), path), device({ model })));
+	await assertFails(setDoc(doc(as('bob'), path), device({ model: 'm' })));
+});
+
 test('a finding has only its fields, in their sizes', async () => {
 	const path = `${OWN}/findings/new`;
 	for (const extra of [{ text: '' }, { text: 'x'.repeat(2001) }, { reason: '' }, { reason: 'x'.repeat(1001) }, { line: '40' }, { path: 'x'.repeat(501) }, { pullUrl: '' }, { worker: null }, { worker: worker({ token: 'x' }) }, { title: 'x' }, { createdAt: new Date(0) }]) {
 		await assertFails(setDoc(doc(as('ann'), path), finding('ann', extra)));
 	}
 	await assertSucceeds(setDoc(doc(as('ann'), path), finding('ann', { text: 'x'.repeat(2000), reason: 'x'.repeat(1000) })));
+	const { line: _, ...withoutLine } = finding('ann');
+	await assertSucceeds(setDoc(doc(as('ann'), `${OWN}/findings/other`), withoutLine));
 });

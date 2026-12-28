@@ -254,7 +254,7 @@ service cloud.firestore {
       allow read, delete: if isDeviceOwner();
       allow create, update: if isDeviceOwner()
         && appId.size() <= 64
-        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt'])
+        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt', 'model'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -268,6 +268,9 @@ service cloud.firestore {
           || (request.resource.data.machineId is string && request.resource.data.machineId.size() <= 64))
         && (!('usage' in request.resource.data)
           || (request.resource.data.usage is string && request.resource.data.usage.size() <= 2000))
+        // Optional: the model that new sessions of the agent run on.
+        && (!('model' in request.resource.data)
+          || (request.resource.data.model is string && request.resource.data.model.size() <= 200))
         // Optional: the longest prompt the device takes.
         && (!('maxPrompt' in request.resource.data)
           || (request.resource.data.maxPrompt is int && request.resource.data.maxPrompt <= 100000))
@@ -519,6 +522,11 @@ service cloud.firestore {
         && (resource.data.worker == null || request.resource.data.worker == resource.data.worker);
     }
 
+    // The task of a pull request says who may not review it, so it is unlinked before it can be deleted.
+    function isLinkedAgentTask() {
+      return resource.data.worker != null && resource.data.get('pullUrl', '') != '';
+    }
+
     // A review finding that a person marked as wrong, with the reason in their own words.
     function isValidAgentFinding(findingId) {
       let data = request.resource.data;
@@ -527,7 +535,7 @@ service cloud.firestore {
         && isAgentWorker(data.worker)
         && data.pullUrl is string && data.pullUrl.size() > 0 && data.pullUrl.size() <= 300
         && data.path is string && data.path.size() <= 500
-        && (data.line == null || data.line is number)
+        && (data.get('line', null) == null || data.line is number)
         && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
         && data.reason is string && data.reason.size() > 0 && data.reason.size() <= 1000
         && data.byUid == request.auth.uid
@@ -535,14 +543,16 @@ service cloud.firestore {
     }
 
     match /agentApps/{appId}/users/{uid}/projects/{projectId}/issues/{issueId}/tasks/{taskId} {
-      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow read: if isGoogleUser() && request.auth.uid == uid;
+      allow delete: if isGoogleUser() && request.auth.uid == uid && !isLinkedAgentTask();
       allow create: if isGoogleUser() && request.auth.uid == uid && isValidAgentTask(issueId, taskId)
         && request.resource.data.createdAt == request.time;
       allow update: if isGoogleUser() && request.auth.uid == uid && isValidAgentTask(issueId, taskId) && keepsAgentTask();
     }
 
     match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/issues/{issueId}/tasks/{taskId} {
-      allow read, delete: if isAgentOrgMember(appId, orgId);
+      allow read: if isAgentOrgMember(appId, orgId);
+      allow delete: if isAgentOrgMember(appId, orgId) && !isLinkedAgentTask();
       allow create: if isAgentOrgMember(appId, orgId) && isValidAgentTask(issueId, taskId)
         && request.resource.data.createdAt == request.time;
       allow update: if isAgentOrgMember(appId, orgId) && isValidAgentTask(issueId, taskId) && keepsAgentTask();
