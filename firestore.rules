@@ -487,6 +487,77 @@ service cloud.firestore {
       allow create, update: if isAgentOrgMember(appId, orgId) && isValidAgentIssue(issueId);
     }
 
+    // wawCode: who did a task or wrote a finding. `id` is the same however the agent was reached; never an address.
+    function isAgentWorker(worker) {
+      return worker is map
+        && worker.keys().hasOnly(['id', 'agent', 'model', 'device'])
+        && worker.keys().hasAll(['id', 'agent', 'model', 'device'])
+        && worker.id is string && worker.id.size() > 0 && worker.id.size() <= 200
+        && worker.agent is string && worker.agent.size() <= 200
+        && worker.model is string && worker.model.size() <= 200
+        && worker.device is string && worker.device.size() <= 200;
+    }
+
+    // The small tasks of an issue, each done by an LLM on a device that a person picks.
+    function isValidAgentTask(issueId, taskId) {
+      let data = request.resource.data;
+      return issueId.size() <= 200 && taskId.size() <= 64
+        && data.keys().hasOnly(['title', 'text', 'order', 'state', 'worker', 'sessionId', 'pullUrl', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.text is string && data.text.size() <= 4000
+        && data.order is number
+        && data.state in ['open', 'working', 'review', 'done']
+        && (data.worker == null || isAgentWorker(data.worker))
+        && (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 200))
+        && (!('pullUrl' in data) || (data.pullUrl is string && data.pullUrl.size() <= 300))
+        && data.updatedAt == request.time;
+    }
+
+    // Who did the work stays: that LLM and device cannot review it, whatever is picked later.
+    function keepsAgentTask() {
+      return request.resource.data.createdAt == resource.data.createdAt
+        && (resource.data.worker == null || request.resource.data.worker == resource.data.worker);
+    }
+
+    // A review finding that a person marked as wrong, with the reason in their own words.
+    function isValidAgentFinding(findingId) {
+      let data = request.resource.data;
+      return findingId.size() <= 64
+        && data.keys().hasOnly(['worker', 'pullUrl', 'path', 'line', 'text', 'reason', 'byUid', 'createdAt'])
+        && isAgentWorker(data.worker)
+        && data.pullUrl is string && data.pullUrl.size() > 0 && data.pullUrl.size() <= 300
+        && data.path is string && data.path.size() <= 500
+        && (data.line == null || data.line is number)
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.reason is string && data.reason.size() > 0 && data.reason.size() <= 1000
+        && data.byUid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    match /agentApps/{appId}/users/{uid}/projects/{projectId}/issues/{issueId}/tasks/{taskId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create: if isGoogleUser() && request.auth.uid == uid && isValidAgentTask(issueId, taskId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isGoogleUser() && request.auth.uid == uid && isValidAgentTask(issueId, taskId) && keepsAgentTask();
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/issues/{issueId}/tasks/{taskId} {
+      allow read, delete: if isAgentOrgMember(appId, orgId);
+      allow create: if isAgentOrgMember(appId, orgId) && isValidAgentTask(issueId, taskId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAgentOrgMember(appId, orgId) && isValidAgentTask(issueId, taskId) && keepsAgentTask();
+    }
+
+    match /agentApps/{appId}/users/{uid}/projects/{projectId}/findings/{findingId} {
+      allow read, delete: if isGoogleUser() && request.auth.uid == uid;
+      allow create: if isGoogleUser() && request.auth.uid == uid && isValidAgentFinding(findingId);
+    }
+
+    match /agentApps/{appId}/orgs/{orgId}/projects/{projectId}/findings/{findingId} {
+      allow read, delete: if isAgentOrgMember(appId, orgId);
+      allow create: if isAgentOrgMember(appId, orgId) && isValidAgentFinding(findingId);
+    }
+
     // Projects moved into the agent with ai-constructor-app 0.3; this rule stays for older apps.
     match /agentApps/{appId}/users/{uid}/projects/{projectId} {
       allow read, delete: if isGoogleUser() && request.auth.uid == uid;
