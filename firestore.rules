@@ -376,12 +376,13 @@ service cloud.firestore {
     match /agentApps/{appId}/orgs/{orgId}/devices/{deviceId} {
       function isValidAgentOrgDevice() {
         let data = request.resource.data;
-        return data.keys().hasOnly(['name', 'agents', 'ownerUid', 'ownerEmail', 'updatedAt', 'shareModels', 'maxPrompt'])
+        return data.keys().hasOnly(['name', 'agents', 'ownerUid', 'ownerEmail', 'updatedAt', 'shareModels', 'sharedAt', 'maxPrompt'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 80
           && data.agents is list && data.agents.size() <= 20
           && data.ownerUid == request.auth.uid
           && data.ownerEmail == request.auth.token.email
           && (!('shareModels' in data) || data.shareModels is bool)
+          && (!('sharedAt' in data) || data.sharedAt is timestamp)
           && (!('maxPrompt' in data) || (data.maxPrompt is int && data.maxPrompt <= 100000))
           && deviceId.size() <= 200 && deviceId.matches(request.auth.uid + '_.+')
           && data.updatedAt == request.time;
@@ -400,8 +401,15 @@ service cloud.firestore {
         return isAgentOrgMember(appId, orgId) && deviceId.matches(request.auth.uid + '_.+');
       }
 
+      function sharedDevice() {
+        return get(/databases/$(database)/documents/agentApps/$(appId)/orgs/$(orgId)/devices/$(deviceId)).data;
+      }
+
+      // Shared with this organization, not with a deleted one that had the same id, and by somebody who is still in it.
       function sharesModels() {
-        return get(/databases/$(database)/documents/agentApps/$(appId)/orgs/$(orgId)/devices/$(deviceId)).data.get('shareModels', false) == true;
+        return sharedDevice().get('shareModels', false) == true
+          && sharedDevice().get('sharedAt', timestamp.value(0)) >= agentOrg(appId, orgId).createdAt
+          && sharedDevice().ownerEmail in agentOrg(appId, orgId).members;
       }
 
       function isOwnSharedSession(sessionId) {
@@ -423,8 +431,10 @@ service cloud.firestore {
           && (!('text' in request.resource.data)
             || (request.resource.data.text is string && request.resource.data.text.size() <= 24000))
           && ((request.resource.data.type == 'createSession'
-              && request.resource.data.model is string && request.resource.data.model.size() <= 100)
+              && !('sessionId' in request.resource.data)
+              && request.resource.data.model in sharedDevice().agents)
             || (request.resource.data.type in ['message', 'cancel']
+              && !('model' in request.resource.data)
               && isOwnSharedSession(request.resource.data.sessionId)));
         allow update: if isSharedDeviceHost()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'error', 'resultSessionId'])
