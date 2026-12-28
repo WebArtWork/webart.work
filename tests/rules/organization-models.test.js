@@ -58,8 +58,10 @@ test('nobody writes for another person, into their session, or asks for more tha
 test('a computer that is only listed, or not shared any more, takes nothing', async () => {
 	await updateDoc(doc(as('host'), DEVICE), { shareModels: false, updatedAt: serverTimestamp() });
 	await assertFails(setDoc(doc(as('ann'), `${DEVICE}/commands/c2`), create('ann')));
+	for (const path of ['commands/c1', 'sessions/s1', 'sessions/s1/log/e1']) await assertFails(getDoc(doc(as('ann'), `${DEVICE}/${path}`)));
 	await deleteDoc(doc(as('host'), DEVICE));
 	await assertFails(setDoc(doc(as('ann'), `${DEVICE}/commands/c3`), create('ann')));
+	for (const path of ['commands/c1', 'sessions/s1', 'sessions/s1/log/e1']) await assertFails(getDoc(doc(as('ann'), `${DEVICE}/${path}`)));
 });
 
 test('a conversation is read by its member and by the computer, not by the others', async () => {

@@ -409,10 +409,11 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/agentApps/$(appId)/orgs/$(orgId)/devices/$(deviceId)/sessions/$(sessionId)).data.uid == request.auth.uid;
       }
 
-      // A member writes for themselves and only into their own sessions. No approvals: a shared model has no tools.
+      // A member writes for themselves and only into their own sessions, and reads them while the models are
+      // shared. No approvals: a shared model has no tools.
       match /commands/{commandId} {
         allow read, delete: if isSharedDeviceHost()
-          || (isAgentOrgMember(appId, orgId) && resource.data.uid == request.auth.uid);
+          || (isAgentOrgMember(appId, orgId) && sharesModels() && resource.data.uid == request.auth.uid);
         allow create: if isAgentOrgMember(appId, orgId) && sharesModels()
           && request.resource.data.keys().hasOnly(['type', 'status', 'uid', 'model', 'sessionId', 'text', 'createdAt', 'expireAt'])
           && request.resource.data.uid == request.auth.uid
@@ -433,7 +434,7 @@ service cloud.firestore {
       // `uid` is the member whose session it is; the other members cannot read it.
       match /sessions/{sessionId} {
         allow read: if isSharedDeviceHost()
-          || (isAgentOrgMember(appId, orgId) && resource.data.uid == request.auth.uid);
+          || (isAgentOrgMember(appId, orgId) && sharesModels() && resource.data.uid == request.auth.uid);
         allow delete: if isSharedDeviceHost();
         allow create, update: if isSharedDeviceHost()
           && request.resource.data.keys().hasOnly(['title', 'uid', 'updatedAt', 'expireAt'])
@@ -446,7 +447,7 @@ service cloud.firestore {
 
         match /log/{entryId} {
           allow read: if isSharedDeviceHost()
-            || (isAgentOrgMember(appId, orgId) && isOwnSharedSession(sessionId));
+            || (isAgentOrgMember(appId, orgId) && sharesModels() && isOwnSharedSession(sessionId));
           allow delete: if isSharedDeviceHost();
           allow create: if isSharedDeviceHost()
             && request.resource.data.keys().hasOnly(['n', 'kind', 'type', 'text', 'json', 'expireAt'])
