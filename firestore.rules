@@ -192,9 +192,18 @@ service cloud.firestore {
     // Projects of the AI framework agent apps (ai-constructor-app and the apps built from it, such
     // as wawCode). Each Google account reads and writes only its own. A project groups sessions of
     // one agent address; the agent token never leaves the device, so it is not stored here.
+    // The GitHub repositories of a project: "owner/name", nothing else, so that they are safe to use in a link.
+    function hasValidRepositories(data) {
+      return !('repositories' in data)
+        || (data.repositories is list && data.repositories.size() <= 100
+          && (data.repositories.size() == 0
+            || data.repositories.join(',').matches('^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}(,[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100})*$')));
+    }
+
     function isValidAgentProject() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'agentUrl', 'sessionIds', 'repositories', 'createdAt', 'updatedAt'])
+        && hasValidRepositories(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.agentUrl is string && data.agentUrl.size() > 0 && data.agentUrl.size() <= 300
         && data.sessionIds is list && data.sessionIds.size() <= 500
@@ -360,7 +369,8 @@ service cloud.firestore {
 
     function isValidAgentOrgProject() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['name', 'sessionIds', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['name', 'sessionIds', 'repositories', 'createdAt', 'updatedAt'])
+        && hasValidRepositories(data)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.sessionIds is list && data.sessionIds.size() <= 500
         && data.updatedAt == request.time;
