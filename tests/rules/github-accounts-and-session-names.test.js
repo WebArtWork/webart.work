@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import test, { after, before, beforeEach } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { arrayRemove, arrayUnion, doc, FieldPath, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, deleteField, doc, FieldPath, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 const ORG = 'agentApps/waw-code/orgs/o1';
 const ANN = 'agentApps/waw-code/users/ann';
@@ -62,4 +62,6 @@ test('the owner and every member name a session, one at a time', async () => {
 	for (const [uid, path] of [['bob', OWN], ['stranger', SHARED]]) await assertFails(name(uid, path, 's_1', 'Mine'));
 	await assertFails(updateDoc(doc(as('ann'), SHARED), { sessionNames: { s_1: 'a', s_2: 'b', s_3: 'c' }, updatedAt: serverTimestamp() }));
 	await assertFails(updateDoc(doc(as('ann'), SHARED), { sessionNames: 'text', updatedAt: serverTimestamp() }));
+	// Not all the names at once either, by leaving the field out.
+	await assertFails(updateDoc(doc(as('ann'), SHARED), { sessionNames: deleteField(), updatedAt: serverTimestamp() }));
 });

@@ -211,14 +211,13 @@ service cloud.firestore {
               && data.githubAccounts.join(',').matches('^[A-Za-z0-9-]{1,39}(,[A-Za-z0-9-]{1,39})*$')));
     }
 
-    // The names people gave the sessions of a project, by the session's id.
+    // The names people gave the sessions of a project, by the session's id. One changes at a time, and the others stay
+    // as they were; a project without the field has no names.
     function hasValidSessionNames(data) {
-      return !('sessionNames' in data)
-        || (data.sessionNames is map && data.sessionNames.size() <= 500
-          // One name changes at a time; the others stay as they were.
-          && (resource == null || !('sessionNames' in resource.data)
-            ? data.sessionNames.size() <= 1
-            : data.sessionNames.diff(resource.data.sessionNames).affectedKeys().size() <= 1));
+      let names = data.get('sessionNames', {});
+      let before = resource == null ? {} : resource.data.get('sessionNames', {});
+      return names is map && names.size() <= 500
+        && names.diff(before).affectedKeys().size() <= 1;
     }
 
     function isValidAgentProject() {
