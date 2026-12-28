@@ -34,6 +34,7 @@ beforeEach(async () => {
 test('a member shares only their own computer', async () => {
 	await assertSucceeds(setDoc(doc(as('host'), DEVICE), device()));
 	await assertSucceeds(updateDoc(doc(as('host'), DEVICE), { name: 'PC 2', agents: [], maxPrompt: 24000, updatedAt: serverTimestamp() }));
+	await assertFails(updateDoc(doc(as('host'), DEVICE), { sharedAt: later(), updatedAt: serverTimestamp() }));
 	await assertFails(setDoc(doc(as('ann'), DEVICE), device()));
 	await assertFails(setDoc(doc(as('ann'), `${ORG}/devices/host_d2`), device({ ownerUid: 'ann', ownerEmail: 'ann@example.com' })));
 	await assertFails(updateDoc(doc(as('ann'), DEVICE), { shareModels: true, updatedAt: serverTimestamp() }));

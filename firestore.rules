@@ -382,7 +382,7 @@ service cloud.firestore {
           && data.ownerUid == request.auth.uid
           && data.ownerEmail == request.auth.token.email
           && (!('shareModels' in data) || data.shareModels is bool)
-          && (!('sharedAt' in data) || data.sharedAt is timestamp)
+          && (!('sharedAt' in data) || (data.sharedAt is timestamp && data.sharedAt <= request.time))
           && (!('maxPrompt' in data) || (data.maxPrompt is int && data.maxPrompt <= 100000))
           && deviceId.size() <= 200 && deviceId.matches(request.auth.uid + '_.+')
           && data.updatedAt == request.time;
