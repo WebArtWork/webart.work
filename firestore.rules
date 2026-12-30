@@ -214,6 +214,15 @@ service cloud.firestore {
           && hasValidRepositories(data.project));
     }
 
+    // A comment that a device posts on GitHub, and only that, names its issue or pull request: "owner/name#25".
+    function hasValidCommentTarget(data) {
+      return data.type == 'comment'
+        ? 'target' in data && data.target is string
+          && data.target.matches('^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}#[1-9][0-9]{0,9}$')
+          && 'text' in data && data.text is string && data.text.size() > 0
+        : !('target' in data);
+    }
+
     // The GitHub organizations and profiles whose repositories are offered: of an account, or of an organization.
     function hasValidGithubAccounts(data) {
       return !('githubAccounts' in data)
@@ -301,7 +310,7 @@ service cloud.firestore {
       allow read, delete: if isDeviceOwner();
       allow create, update: if isDeviceOwner()
         && appId.size() <= 64
-        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt', 'model'])
+        && keysOnly(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen', 'machineId', 'usage', 'maxPrompt', 'model', 'github'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -318,6 +327,10 @@ service cloud.firestore {
         // Optional: the model that new sessions of the agent run on.
         && (!('model' in request.resource.data)
           || (request.resource.data.model is string && request.resource.data.model.size() <= 200))
+        // Optional: the GitHub account of the computer, or why it has none.
+        && (!('github' in request.resource.data)
+          || (request.resource.data.github is string
+            && request.resource.data.github.matches('^([A-Za-z0-9_-]{1,60}|!signed-out|!not-installed)$')))
         // Optional: the longest prompt the device takes.
         && (!('maxPrompt' in request.resource.data)
           || (request.resource.data.maxPrompt is int && request.resource.data.maxPrompt <= 100000))
@@ -327,10 +340,11 @@ service cloud.firestore {
       match /commands/{commandId} {
         allow read, delete: if isDeviceOwner();
         allow create: if isDeviceOwner()
-          && keysOnly(['type', 'status', 'sessionId', 'text', 'callId', 'decision', 'project', 'createdAt', 'expireAt'])
+          && keysOnly(['type', 'status', 'sessionId', 'text', 'callId', 'decision', 'project', 'target', 'createdAt', 'expireAt'])
           && hasValidMessageProject(request.resource.data)
+          && hasValidCommentTarget(request.resource.data)
           && request.resource.data.status == 'pending'
-          && request.resource.data.type in ['message', 'approval', 'cancel', 'createSession']
+          && request.resource.data.type in ['message', 'approval', 'cancel', 'createSession', 'comment']
           && request.resource.data.createdAt == request.time
           && request.resource.data.expireAt is timestamp
           && (!('text' in request.resource.data)
