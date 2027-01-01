@@ -9,6 +9,21 @@ export const routes: Routes = [
 			import('./pages/landing/landing.component').then((m) => m.LandingComponent),
 	},
 	{
+		path: 'learning',
+		data: { area: 'teaching' },
+		loadComponent: () => import('./pages/area/area.component').then((m) => m.AreaComponent),
+	},
+	{
+		path: 'tools',
+		data: { area: 'tools' },
+		loadComponent: () => import('./pages/area/area.component').then((m) => m.AreaComponent),
+	},
+	{
+		path: 'work',
+		loadComponent: () =>
+			import('./pages/work/work.component').then((m) => m.WorkComponent),
+	},
+	{
 		path: 'services',
 		loadComponent: () =>
 			import('./pages/services/services.component').then((m) => m.ServicesComponent),

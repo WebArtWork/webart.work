@@ -5,8 +5,8 @@
 				<a
 					class="mobile-nav-link flex flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-[11px] font-semibold"
 					[routerLink]="link.path"
-					routerLinkActive="mobile-nav-link-active"
-					ariaCurrentWhenActive="page"
+					[class.mobile-nav-link-active]="section() === link.path"
+					[attr.aria-current]="section() === link.path ? 'page' : null"
 				>
 					<span class="mobile-nav-icon material-symbols-outlined" aria-hidden="true">{{
 						link.icon

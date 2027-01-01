@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { SITE_ORIGIN, SeoService } from '../../services/seo.service';
 import { SERVICES, SERVICES_META, SERVICE_GROUPS } from '../../../data/service.const';
+import { SOLUTIONS } from '../../../data/solution.const';
 
 @Component({
 	imports: [NgOptimizedImage, RouterLink, TranslatePipe],
@@ -14,6 +15,7 @@ import { SERVICES, SERVICES_META, SERVICE_GROUPS } from '../../../data/service.c
 export class ServicesComponent {
 	private readonly _seoService = inject(SeoService);
 
+	protected readonly solutions = SOLUTIONS;
 	protected readonly groups = SERVICE_GROUPS.map((group) => ({
 		...group,
 		services: group.serviceIds.map((id) => SERVICES.find((service) => service.id === id)!),
