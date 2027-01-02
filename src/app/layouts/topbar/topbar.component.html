@@ -47,8 +47,8 @@
 				<a
 					class="nav-link text-sm font-medium transition-colors duration-200"
 					[routerLink]="link.path"
-					routerLinkActive="nav-link-active"
-					ariaCurrentWhenActive="page"
+					[class.nav-link-active]="section() === link.path"
+					[attr.aria-current]="section() === link.path ? 'page' : null"
 				>
 					{{ link.label | translate }}
 				</a>

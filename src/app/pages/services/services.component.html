@@ -28,6 +28,28 @@
 			</nav>
 		</div>
 
+		<section class="mt-14" aria-labelledby="services-solutions-heading">
+			<h2 class="catalog-title text-2xl font-black" id="services-solutions-heading">
+				{{ 'What we build in depth' | translate }}
+			</h2>
+			<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				@for (solution of solutions; track solution.path) {
+					<a
+						class="catalog-card flex flex-col gap-3 rounded-[1.35rem] p-6 hover:-translate-y-0.5"
+						[routerLink]="solution.path"
+					>
+						<span
+							class="material-symbols-outlined catalog-copy text-[28px]"
+							aria-hidden="true"
+							>{{ solution.icon }}</span
+						>
+						<h3 class="catalog-title text-base font-bold">{{ solution.title | translate }}</h3>
+						<p class="catalog-copy text-sm leading-6">{{ solution.text | translate }}</p>
+					</a>
+				}
+			</div>
+		</section>
+
 		@for (group of groups; track group.id) {
 			<section
 				class="mt-14"

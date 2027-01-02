@@ -10,6 +10,7 @@ import { FEATURED_SERVICE_IDS, SERVICES } from '../../../data/service.const';
 import { STARTUPS } from '../../../data/startup.const';
 import { SOLUTIONS } from '../../../data/solution.const';
 import { TECHNOLOGY_GROUPS } from '../../../data/technology.const';
+import { AREAS } from '../../../data/area.const';
 import { HOME_META } from '../../feature/company/company.const';
 import { HeroComponent } from './hero/hero.component';
 import {
@@ -38,6 +39,7 @@ export class LandingComponent {
 	protected readonly partners = PARTNERS.slice(0, 4);
 	protected readonly startups = STARTUPS.slice(0, 3);
 	protected readonly solutions = SOLUTIONS;
+	protected readonly areas = AREAS;
 	protected readonly contactMethods = CONTACT_METHODS;
 	protected readonly contactHighlights = CONTACT_HIGHLIGHTS;
 

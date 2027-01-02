@@ -1,0 +1,105 @@
+<section class="catalog-page px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+	<div class="mx-auto max-w-6xl">
+		<div class="text-center">
+			<h1 class="catalog-title text-3xl font-black sm:text-4xl">
+				{{ area.title | translate }}
+			</h1>
+			<p class="catalog-copy mx-auto mt-4 max-w-2xl text-sm leading-7">
+				{{ area.text | translate }}
+			</p>
+		</div>
+
+		<div class="mt-10 grid gap-4 md:grid-cols-3">
+			@for (item of area.items; track item.title) {
+				<ng-template #body>
+					<span
+						class="material-symbols-outlined catalog-copy text-[28px]"
+						aria-hidden="true"
+						>{{ item.icon }}</span
+					>
+					<h2 class="catalog-title flex items-center gap-1 text-base font-bold">
+						{{ item.title | translate }}
+						<span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+							>arrow_forward</span
+						>
+					</h2>
+					<p class="catalog-copy text-sm leading-6">{{ item.text | translate }}</p>
+				</ng-template>
+
+				@if (item.link.startsWith('/')) {
+					<a
+						class="catalog-card flex flex-col gap-3 rounded-[1.35rem] p-6 hover:-translate-y-0.5"
+						[routerLink]="item.link"
+					>
+						<ng-container [ngTemplateOutlet]="body" />
+					</a>
+				} @else {
+					<a
+						class="catalog-card flex flex-col gap-3 rounded-[1.35rem] p-6 hover:-translate-y-0.5"
+						[href]="item.link"
+						rel="noreferrer"
+						target="_blank"
+					>
+						<ng-container [ngTemplateOutlet]="body" />
+					</a>
+				}
+			}
+		</div>
+
+		@for (section of area.sections; track section.id) {
+			<section class="mt-16" [attr.aria-labelledby]="section.id + '-heading'">
+				<div class="text-center">
+					<h2 class="catalog-title text-2xl font-black" [id]="section.id + '-heading'">
+						{{ section.title | translate }}
+					</h2>
+					@if (section.text) {
+						<p class="catalog-copy mx-auto mt-4 max-w-3xl text-sm leading-7">
+							{{ section.text | translate }}
+						</p>
+					}
+				</div>
+
+				@if (section.blocks.length) {
+					<div class="mt-6 flex flex-wrap justify-center gap-4">
+						@for (block of section.blocks; track block.title) {
+							<article
+								class="catalog-card flex w-full flex-col gap-3 rounded-[1.35rem] p-6 sm:w-[calc(50%-0.5rem)] lg:w-64"
+							>
+								<span
+									class="material-symbols-outlined catalog-copy text-[28px]"
+									aria-hidden="true"
+									>{{ block.icon }}</span
+								>
+								<h3 class="catalog-title text-base font-bold">
+									{{ block.title | translate }}
+								</h3>
+								<p class="catalog-copy text-sm leading-6">
+									{{ block.text | translate }}
+								</p>
+							</article>
+						}
+					</div>
+				}
+			</section>
+		}
+
+		<div class="mt-16 flex flex-wrap items-center justify-center gap-4">
+			<a
+				class="primary-cta inline-flex items-center rounded-full px-5 py-3 text-sm font-bold"
+				[href]="area.href"
+				rel="noreferrer"
+				target="_blank"
+			>
+				{{ area.cta | translate }}
+			</a>
+			@if (area.id === 'tools') {
+				<a
+					class="catalog-chip rounded-full px-5 py-3 text-sm font-semibold"
+					routerLink="/development"
+				>
+					{{ 'See our roadmaps and packages' | translate }}
+				</a>
+			}
+		</div>
+	</div>
+</section>

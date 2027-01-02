@@ -1,0 +1,68 @@
+<section class="catalog-page px-4 pb-20 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+	<div class="mx-auto max-w-6xl">
+		<div class="text-center">
+			<h1 class="catalog-title text-3xl font-black sm:text-4xl">
+				{{ 'Our Work' | translate }}
+			</h1>
+			<p class="catalog-copy mx-auto mt-4 max-w-2xl text-sm leading-7">
+				{{ 'Products we build ourselves, and businesses we have built for.' | translate }}
+			</p>
+		</div>
+
+		<section class="mt-14" aria-labelledby="work-startups-heading">
+			<h2 class="catalog-title text-2xl font-black" id="work-startups-heading">
+				{{ 'Our Startups' | translate }}
+			</h2>
+			<div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+				@for (startup of startups; track startup.id) {
+					<a
+						class="catalog-card block rounded-[1.35rem] p-3 hover:-translate-y-0.5"
+						[routerLink]="['/startup', startup.id]"
+					>
+						<div class="relative overflow-hidden rounded-[1rem]">
+							<img
+								class="h-48 w-full object-cover"
+								[alt]="startup.name"
+								[ngSrc]="startup.image"
+								width="480"
+								height="320"
+							/>
+							<div class="catalog-image-overlay absolute inset-0"></div>
+						</div>
+						<h3 class="catalog-title mt-4 text-base font-bold">{{ startup.name }}</h3>
+						<p class="catalog-copy mt-2 text-sm leading-6">
+							{{ startup.description | translate }}
+						</p>
+					</a>
+				}
+			</div>
+		</section>
+
+		<section class="mt-14" aria-labelledby="work-partners-heading">
+			<h2 class="catalog-title text-2xl font-black" id="work-partners-heading">
+				{{ 'Our partners' | translate }}
+			</h2>
+			<div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+				@for (partner of partners; track partner.id) {
+					<a
+						class="catalog-card flex min-h-48 flex-col items-center justify-center rounded-[1.35rem] p-6 text-center hover:-translate-y-0.5"
+						[routerLink]="['/partner', partner.id]"
+					>
+						<div
+							class="flex h-28 w-28 items-center justify-center overflow-hidden rounded-[1rem] bg-white/6 p-2"
+						>
+							<img
+								class="h-full w-full object-contain"
+								[alt]="partner.name"
+								[ngSrc]="partner.thumb"
+								width="112"
+								height="112"
+							/>
+						</div>
+						<h3 class="catalog-title mt-5 text-base font-bold">{{ partner.name }}</h3>
+					</a>
+				}
+			</div>
+		</section>
+	</div>
+</section>

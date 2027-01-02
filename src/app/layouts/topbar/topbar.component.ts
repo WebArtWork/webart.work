@@ -1,7 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { environment } from '../../../environments/environment';
@@ -9,11 +9,11 @@ import type { AppLanguage } from '../../../environments/environment.prod';
 import { CompanyService } from '../../feature/company/company.service';
 import { ThemeState } from '../../theme/theme-state';
 import { filter, map } from 'rxjs';
-import { NAV_LINKS, PAGE_NAMES } from '../navigation.const';
+import { NAV_LINKS, PAGE_NAMES, activeSection } from '../navigation.const';
 
 @Component({
 	selector: 'app-topbar',
-	imports: [NgOptimizedImage, RouterLink, RouterLinkActive, TranslatePipe],
+	imports: [NgOptimizedImage, RouterLink, TranslatePipe],
 	templateUrl: './topbar.component.html',
 	styleUrl: './topbar.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +31,7 @@ export class TopbarComponent {
 		const key = PAGE_NAMES['/' + (this._url().split(/[?#]/)[0]!.split('/')[1] ?? '')];
 		return key ? this._translateService.translate(key)() : '';
 	});
+	protected readonly section = computed(() => activeSection(this._url()));
 	protected readonly mode = computed(() => this._themeService.mode() ?? 'light');
 	protected readonly languageMenuOpen = signal(false);
 	protected readonly languages = signal<AppLanguage[]>(environment.languages);
