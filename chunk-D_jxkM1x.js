@@ -1,0 +1,1 @@
+import{Mt as h,R as Jl,a as oe,fn as y8,i as le,l as i,rn as vi}from"./main-G4WEJ3GE.js";function d(c){let a=h(le),m=h(oe);if(!y8(h(vi)))return;let n=h(i);n.begin();let r=!1;Jl(()=>{let t=m.language();t&&a.loadTranslations(t).then(()=>a.loadExtraTranslations([`/i18n/${c}/`],{language:t})).finally(()=>{r||(r=!0,n.end())})})}export{d as t};
